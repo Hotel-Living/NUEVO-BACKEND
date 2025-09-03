@@ -1,0 +1,159 @@
+name: External Audit Validation Tests
+
+on:
+  push:
+    branches: [ feature/external-audit, main ]
+  pull_request:
+    branches: [ feature/external-audit, main ]
+
+jobs:
+  audit-validation:
+    runs-on: ubuntu-latest
+    
+    strategy:
+      matrix:
+        node-version: [18.x, 20.x]
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Setup Node.js ${{ matrix.node-version }}
+      uses: actions/setup-node@v4
+      with:
+        node-version: ${{ matrix.node-version }}
+        cache: 'npm'
+
+    - name: Install dependencies
+      run: npm ci
+
+    - name: Create environment file
+      run: |
+        echo "VITE_SUPABASE_URL=${{ secrets.VITE_SUPABASE_URL }}" >> .env.local
+        echo "VITE_SUPABASE_ANON_KEY=${{ secrets.VITE_SUPABASE_ANON_KEY }}" >> .env.local
+        echo "NODE_ENV=test" >> .env.local
+
+    - name: Run TypeScript type check
+      run: npx tsc --noEmit
+
+    - name: Run audit validation tests
+      run: npm run audit:test
+      timeout-minutes: 15
+
+    - name: Generate coverage report
+      run: npm run audit:coverage
+      continue-on-error: true
+
+    - name: Upload audit report
+      uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: audit-report-node-${{ matrix.node-version }}
+        path: |
+          tests/audit/audit-report.json
+          coverage/audit/
+        retention-days: 30
+
+    - name: Upload test results
+      uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: test-results-node-${{ matrix.node-version }}
+        path: |
+          tests/audit/audit-report.json
+        retention-days: 30
+
+    - name: Comment audit results on PR
+      uses: actions/github-script@v7
+      if: github.event_name == 'pull_request' && always()
+      with:
+        script: |
+          const fs = require('fs');
+          const path = 'tests/audit/audit-report.json';
+          
+          let comment = '## 🔍 External Audit Validation Results\n\n';
+          
+          try {
+            const reportData = fs.readFileSync(path, 'utf8');
+            const report = JSON.parse(reportData);
+            
+            comment += `**Environment:** ${report.environment}\n`;
+            comment += `**Node Version:** ${{ matrix.node-version }}\n`;
+            comment += `**Timestamp:** ${report.timestamp}\n\n`;
+            
+            comment += `### Summary\n`;
+            comment += `- **Total Tests:** ${report.summary.total}\n`;
+            comment += `- **Passed:** ${report.summary.passed} ✅\n`;
+            comment += `- **Failed:** ${report.summary.failed} ${report.summary.failed > 0 ? '❌' : '✅'}\n`;
+            comment += `- **Duration:** ${report.summary.duration}ms\n\n`;
+            
+            comment += `### Test Results\n`;
+            report.tests.forEach(test => {
+              const status = test.status === 'PASSED' ? '✅' : '❌';
+              comment += `- **${test.name}:** ${status} (${test.duration}ms)\n`;
+            });
+            
+            if (report.summary.failed === 0) {
+              comment += '\n🎯 **All validation tests passed!** This branch is ready for external audit review.';
+            } else {
+              comment += '\n⚠️ **Some validation tests failed.** Please review the test results before proceeding.';
+            }
+            
+          } catch (error) {
+            comment += '❌ **Could not parse audit report.** Please check the workflow logs for details.\n';
+            comment += `Error: ${error.message}`;
+          }
+          
+          github.rest.issues.createComment({
+            issue_number: context.issue.number,
+            owner: context.repo.owner,
+            repo: context.repo.repo,
+            body: comment
+          });
+
+  audit-security-check:
+    runs-on: ubuntu-latest
+    needs: audit-validation
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Setup Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: '20.x'
+        cache: 'npm'
+
+    - name: Install dependencies
+      run: npm ci
+
+    - name: Security audit
+      run: npm audit --audit-level moderate
+      continue-on-error: true
+
+    - name: Check for sensitive data
+      run: |
+        echo "Scanning for potential sensitive data..."
+        if grep -r "sk_live" . --exclude-dir=node_modules --exclude-dir=.git || \
+           grep -r "pk_live" . --exclude-dir=node_modules --exclude-dir=.git || \
+           grep -r "password.*=" . --exclude-dir=node_modules --exclude-dir=.git --exclude="*.md" || \
+           grep -r "secret.*=" . --exclude-dir=node_modules --exclude-dir=.git --exclude="*.md"; then
+          echo "⚠️  Potential sensitive data found. Please review."
+          exit 1
+        else
+          echo "✅ No sensitive data detected."
+        fi
+
+    - name: Validate test isolation
+      run: |
+        echo "Verifying test isolation and cleanup..."
+        # Check that tests don't modify production tables directly
+        if grep -r "DELETE FROM hotels WHERE" tests/ || \
+           grep -r "UPDATE hotels SET" tests/ || \
+           grep -r "TRUNCATE" tests/; then
+          echo "❌ Tests appear to modify production data. This is not allowed."
+          exit 1
+        else
+          echo "✅ Test isolation verified - no production data modification detected."
+        fi

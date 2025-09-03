@@ -1,0 +1,163 @@
+project_id = "pgdzrvdwgoomjnnegkcn"
+
+[auth]
+enabled = true
+external_url = "https://ca48e511-da23-4c95-9913-59cb1724cacc.lovableproject.com"
+additional_redirect_urls = ["https://ca48e511-da23-4c95-9913-59cb1724cacc.lovableproject.com", "https://ca48e511-da23-4c95-9913-59cb1724cacc.lovableproject.com/auth/callback"]
+
+# CRITICAL: Auth webhook configuration to intercept signup events
+[auth.hook]
+enabled = true
+uri = "https://pgdzrvdwgoomjnnegkcn.supabase.co/functions/v1/auth-hook"
+secrets = "super-secret-hook-password"
+
+# Enable email confirmations to trigger auth hook for custom emails
+[auth.email]
+enable_signup = true
+enable_confirmations = true
+double_confirm_changes = false
+secure_email_change_enabled = false
+# Set confirmation link expiry to 24 hours (86400 seconds)
+confirm_email_url_timeout = 86400
+
+[functions.auth-hook]
+verify_jwt = false
+
+[storage]
+enabled = true
+file_size_limit = "50MB"
+image_transformation = {enabled = true}
+
+[storage.buckets.avatars]
+public = true
+file_size_limit = "10MB"
+allowed_mime_types = ["image/jpeg", "image/png", "image/webp"]
+
+[storage.buckets.hotel-images]
+public = true
+file_size_limit = "10MB"
+allowed_mime_types = ["image/jpeg", "image/png", "image/webp"]
+
+[storage.buckets.join-us-files]
+public = false
+file_size_limit = "50MB"
+allowed_mime_types = ["application/pdf", "application/msword", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "text/plain"]
+
+[functions.process-hotel-referral]
+verify_jwt = true
+
+[functions.translate-hotel-content]
+verify_jwt = false
+
+[functions.detect-language]
+verify_jwt = false
+
+[functions.send-notification]
+verify_jwt = false
+
+[functions.get-maps-key]
+verify_jwt = false
+
+[functions.get-user-email]
+verify_jwt = true
+
+[functions.send-password-recovery]
+verify_jwt = false
+
+[functions.emergency-admin-reset]
+verify_jwt = false
+
+[functions.custom-password-reset]
+verify_jwt = false
+
+[functions.custom-password-confirm]
+verify_jwt = false
+
+[functions.send-email-verification]
+verify_jwt = false
+
+[functions.confirm-user]
+verify_jwt = false
+
+[functions.chat-with-avatar]
+verify_jwt = false
+
+[functions.send-chat-transcript]
+verify_jwt = false
+
+[functions.create-stripe-session]
+verify_jwt = false
+
+[functions.verify-stripe-payment]
+verify_jwt = false
+
+[functions.notify-admin-registration]
+verify_jwt = false
+
+[functions.pricing-quote]
+verify_jwt = false
+
+[functions.submit-hotel-registration]
+verify_jwt = false
+
+[functions.google-cloud-voice-chat]
+verify_jwt = false
+
+[functions.google-cloud-tts]
+verify_jwt = false
+
+[functions.avatar-knowledge-embeddings]
+verify_jwt = false
+
+[functions.api-v2]
+verify_jwt = false
+
+[functions.security-dashboard]
+verify_jwt = true
+
+[functions.performance-monitor]
+verify_jwt = true
+
+[functions.system-health]
+verify_jwt = false
+
+[functions.process-pdf-submission]
+verify_jwt = true
+
+[functions.export-hotel-dataset]
+verify_jwt = false
+
+[functions.global-price-corrector]
+verify_jwt = false
+
+[functions.create-missing-packages]
+verify_jwt = false
+
+[functions.stability-validation-tests]
+verify_jwt = false
+
+[functions.validate-booking]
+verify_jwt = false
+
+[functions.security-metrics]
+verify_jwt = true
+
+[functions.metrics-dashboard]
+verify_jwt = true
+
+[functions.send-contact-form]
+verify_jwt = false
+
+[functions.send-welcome-email]
+verify_jwt = false
+
+[functions.send-branded-email]
+verify_jwt = false
+
+[functions.system-verification]
+verify_jwt = false
+
+[storage.buckets.pab]
+public = true
+file_size_limit = "50MB"
+allowed_mime_types = ["text/csv", "application/vnd.ms-excel", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"]
